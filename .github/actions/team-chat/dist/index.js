@@ -30055,7 +30055,10 @@ function keyFact(r, s) {
     }
     return failedFact(r);
 }
-/** `<url|Name (81.2 MB)>` for each finished build, capped by count and chars then `+N more`. */
+/**
+ * `<url|Name (81.2 MB)>` for each finished build (then ` (<dash url|dash>)` when it has a dash copy), capped by count
+ * and chars then `+N more`.
+ */
 function downloadLine(builds) {
     const parts = [];
     let used = 0;
@@ -30063,7 +30066,8 @@ function downloadLine(builds) {
     for (const b of builds) {
         const size = formatSize(b.size);
         const label = `${truncate(oneLine(b.name), 60)}${size ? ` (${size})` : ''}`;
-        const piece = mrkdwnLink(b.link, label);
+        const dash = safeUrl(b.dashLink) ? ` (${mrkdwnLink(b.dashLink, 'dash')})` : '';
+        const piece = `${mrkdwnLink(b.link, label)}${dash}`;
         if (shown >= 30 || used + piece.length + 3 > 2400)
             break;
         parts.push(piece);
@@ -30327,7 +30331,14 @@ function parseReport(raw) {
             ]);
             if (b.size !== undefined && typeof b.size !== 'number')
                 issues.push(`builds[${i}].size must be a number`);
-            for (const key of ['campaign', 'country', 'link', 'failedStep', 'logUrl'])
+            for (const key of [
+                'campaign',
+                'country',
+                'link',
+                'dashLink',
+                'failedStep',
+                'logUrl'
+            ])
                 str(b[key], `builds[${i}].${key}`);
             return undefined;
         });
