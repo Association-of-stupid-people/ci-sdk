@@ -62,10 +62,6 @@ describe.each(files)('%s', file => {
     }
   })
 
-  // Declared but unused on purpose: callers written for the dash uploads (v3.11.0) must keep working.
-  const RETIRED_INPUTS = new Set(['dash-area', 'dash-folder', 'dash-link-template'])
-  const RETIRED_SECRETS = new Set(['DASH_MCP_KEY'])
-
   it('declares every input and secret it reads', () => {
     const inputs = Object.keys(wf.on.workflow_call.inputs ?? {})
     const secrets = Object.keys(wf.on.workflow_call.secrets ?? {})
@@ -74,10 +70,8 @@ describe.each(files)('%s', file => {
     for (const name of matches(expressions(text), /\bsecrets\.([\w-]+)/g))
       expect(secrets, `secrets.${name}`).toContain(name)
     // Every declared one is used.
-    for (const name of inputs.filter(i => !RETIRED_INPUTS.has(i)))
-      expect(text, `input ${name}`).toContain(`inputs.${name}`)
-    for (const name of secrets.filter(s => !RETIRED_SECRETS.has(s)))
-      expect(text, `secret ${name}`).toContain(`secrets.${name}`)
+    for (const name of inputs) expect(text, `input ${name}`).toContain(`inputs.${name}`)
+    for (const name of secrets) expect(text, `secret ${name}`).toContain(`secrets.${name}`)
   })
 
   it.each(Object.keys(wf.jobs))(

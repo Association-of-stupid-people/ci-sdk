@@ -64,17 +64,17 @@ on:
         description: JSON array of the labels of the runner of the keystore and notify jobs (any OS)
         type: string
         default: '["light"]'
-      # Accepted but unused since the return to Google Drive (callers written for ci-sdk v3.11.0 still pass them).
+      # Where the dash copy of every upload goes (when DASH_MCP_KEY is set).
       dash-area:
-        description: Unused (dash uploads were removed; the builds go to Drive)
+        description: Dash Files area of the copies, "<kind>:<id>" (empty = ws:19, the Radiance Space; board:<id> = a board)
         type: string
         default: ''
       dash-folder:
-        description: Unused (dash uploads were removed; the builds go to Drive)
+        description: Folder path in that area, created when missing (empty = "CI Builds/<repository name>")
         type: string
         default: ''
       dash-link-template:
-        description: Unused (dash uploads were removed; the builds go to Drive)
+        description: Link of a dash file, {id} = its dash file id (empty = the dash-upload default)
         type: string
         default: ''
     secrets:
@@ -98,8 +98,17 @@ on:
         required: false
       CHAT_WEBHOOK_URL:
         required: false
-      DASH_MCP_KEY: # accepted but unused (ci-sdk v3.11.0 callers pass it)
+      DASH_MCP_KEY: # member MCP key of the dash; empty = no dash copies
         required: false
+
+# A copy of every Drive upload also goes to the dash Files (ci-sdk dash-upload, as the member of DASH_MCP_KEY) when
+# that secret is set. Drive stays the source of the card's links; a failed dash upload only leaves a warning (the key
+# of an outsource member expires after 7 days).
+env:
+  HAVE_DASH: ${{ secrets.DASH_MCP_KEY != '' }}
+  DASH_AREA: ${{ inputs.dash-area || 'ws:19' }}
+  DASH_FOLDER: ${{ inputs.dash-folder || format('CI Builds/{0}', github.event.repository.name) }}
+  DASH_LINK_TEMPLATE: ${{ inputs.dash-link-template }}
 
 permissions:
   contents: read
@@ -435,6 +444,19 @@ jobs:
           file: Builds/release.aab
           name: ${{ steps.meta.outputs.aab-name }}
 
+      # The same file on the dash Files (only a warning when it fails).
+      - id: dashaab
+        if: ${{ !cancelled() && steps.unity.outcome == 'success' && env.HAVE_DASH == 'true' }}
+        continue-on-error: true
+        uses: Association-of-stupid-people/ci-sdk/.github/actions/dash-upload@runner
+        with:
+          key: ${{ secrets.DASH_MCP_KEY }}
+          area: ${{ env.DASH_AREA }}
+          folder: ${{ env.DASH_FOLDER }}
+          link-template: ${{ env.DASH_LINK_TEMPLATE }}
+          file: Builds/release.aab
+          name: ${{ steps.meta.outputs.aab-name }}
+
       - id: aabart
         if: ${{ !cancelled() && steps.unity.outcome == 'success' && steps.driveaab.outcome != 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -472,6 +494,19 @@ jobs:
           file: Builds/release.apk
           name: ${{ steps.meta.outputs.apk-name }}
 
+      # The same file on the dash Files (only a warning when it fails).
+      - id: dashapk
+        if: ${{ !cancelled() && steps.convert.outcome == 'success' && env.HAVE_DASH == 'true' }}
+        continue-on-error: true
+        uses: Association-of-stupid-people/ci-sdk/.github/actions/dash-upload@runner
+        with:
+          key: ${{ secrets.DASH_MCP_KEY }}
+          area: ${{ env.DASH_AREA }}
+          folder: ${{ env.DASH_FOLDER }}
+          link-template: ${{ env.DASH_LINK_TEMPLATE }}
+          file: Builds/release.apk
+          name: ${{ steps.meta.outputs.apk-name }}
+
       - id: apkart
         if: ${{ !cancelled() && steps.convert.outcome == 'success' && steps.driveapk.outcome != 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -500,6 +535,19 @@ jobs:
         with:
           service-account-key: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_KEY }}
           folder-id: ${{ secrets.GDRIVE_FOLDER_ID }}
+          file: Builds/unity.log
+          name: ${{ steps.meta.outputs.log-name }}
+
+      # The same file on the dash Files (only a warning when it fails).
+      - id: dashlog
+        if: always() && steps.unity.outcome != 'skipped' && env.HAVE_DASH == 'true' && hashFiles('Builds/unity.log') != ''
+        continue-on-error: true
+        uses: Association-of-stupid-people/ci-sdk/.github/actions/dash-upload@runner
+        with:
+          key: ${{ secrets.DASH_MCP_KEY }}
+          area: ${{ env.DASH_AREA }}
+          folder: ${{ env.DASH_FOLDER }}
+          link-template: ${{ env.DASH_LINK_TEMPLATE }}
           file: Builds/unity.log
           name: ${{ steps.meta.outputs.log-name }}
 
@@ -754,6 +802,19 @@ jobs:
         with:
           service-account-key: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_KEY }}
           folder-id: ${{ secrets.GDRIVE_FOLDER_ID }}
+          file: ${{ steps.joblog.outputs.file }}
+          name: ${{ steps.joblog.outputs.name }}
+
+      # The same file on the dash Files (only a warning when it fails).
+      - id: dashjoblog
+        if: always() && env.HAVE_DASH == 'true' && steps.joblog.outputs.file != ''
+        continue-on-error: true
+        uses: Association-of-stupid-people/ci-sdk/.github/actions/dash-upload@runner
+        with:
+          key: ${{ secrets.DASH_MCP_KEY }}
+          area: ${{ env.DASH_AREA }}
+          folder: ${{ env.DASH_FOLDER }}
+          link-template: ${{ env.DASH_LINK_TEMPLATE }}
           file: ${{ steps.joblog.outputs.file }}
           name: ${{ steps.joblog.outputs.name }}
 
