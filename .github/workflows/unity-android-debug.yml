@@ -179,6 +179,7 @@ jobs:
       drive-link: ${{ steps.drive.outputs.link }}
       drive-name: ${{ steps.drive.outputs.name }}
       drive-size: ${{ steps.drive.outputs.size }}
+      dash-link: ${{ steps.dash.outputs.link }}
       serial-outcome: ${{ steps.serial.outcome }}
       list-outcome: ${{ steps.list.outcome }}
       debugviewdotnet-outcome: ${{ steps.debugviewdotnet.outcome }}
@@ -1016,6 +1017,7 @@ jobs:
           DRIVE_SIZE: ${{ steps.drive.outputs.size }}
           LOG_DRIVE_OUTCOME: ${{ steps.drivelog.outcome }}
           LOG_DRIVE_LINK: ${{ steps.drivelog.outputs.link }}
+          DASH_LINK: ${{ steps.dash.outputs.link }}
         with:
           script: |
             const env = process.env;
@@ -1053,7 +1055,7 @@ jobs:
             const ranFor = env.LEG_START ? Date.now() / 1000 - Number(env.LEG_START) : 0;
             const timedOut = stopped && ranFor >= Number(env.LEG_TIMEOUT_MINUTES) * 60 - 180;
             const result = { ...segment, name: env.NAME, ok: !failedStep, failedStep: timedOut ? `${failedStep} (timed out)` : failedStep,
-              cancelled: stopped && !timedOut, timedOut, apkUrl: env.APK_URL, logUrl: env.LOG_URL, drive, size, driveFailed,
+              cancelled: stopped && !timedOut, timedOut, apkUrl: env.APK_URL, logUrl: env.LOG_URL, drive, size, driveFailed, dashLink: env.DASH_LINK || undefined,
               logDrive: env.LOG_DRIVE_OUTCOME === 'success' ? env.LOG_DRIVE_LINK : undefined,
               logDriveFailed: env.LOG_DRIVE_OUTCOME === 'failure',
               scriptRestoreFailed: env.SCRIPTRESTORE_OUTCOME === 'failure', stamped,
@@ -1359,6 +1361,7 @@ jobs:
           JOB_LOG_DRIVE_OUTCOME: ${{ steps.drivejoblog.outcome }}
           JOB_LOG_LINK: ${{ steps.drivejoblog.outputs.link }}
           NORMAL_DRIVE_LINK: ${{ needs.apk.outputs.drive-link }}
+          NORMAL_DASH_LINK: ${{ needs.apk.outputs.dash-link }}
           NORMAL_DRIVE_SIZE: ${{ needs.apk.outputs.drive-size }}
           NORMAL_SIZE: ${{ needs.apk.outputs.apk-size }}
           NORMAL_DRIVE_OUTCOME: ${{ needs.apk.outputs.drive-outcome }}
@@ -1510,16 +1513,17 @@ jobs:
             // size: bytes of the built file (measured by the build job), else what Drive reported.
             const linkOf = (driveLink, size, artifactUrl) => driveLink ? { link: driveLink, size: num(size) }
               : artifactUrl ? { link: artifactUrl, fallback: true, size: num(size) } : {};
-            const built = (ok, stopped, driveLink, size, artifactUrl, why, log) => ok
-              ? { status: 'success', ...linkOf(driveLink, size, artifactUrl) }
+            // dashLink: the dash copy of the file, shown next to the main link.
+            const built = (ok, stopped, driveLink, size, artifactUrl, why, log, dashLink) => ok
+              ? { status: 'success', ...linkOf(driveLink, size, artifactUrl), ...(dashLink ? { dashLink } : {}) }
               : stopped ? { status: 'cancelled' } : { status: 'failure', failedStep: why, logUrl: log };
             const builds = [
-              { name: 'Normal', kind: 'normal', ...built(env.APK_OK === 'true', apkResult === 'cancelled', env.NORMAL_DRIVE_LINK, env.NORMAL_SIZE || env.NORMAL_DRIVE_SIZE, env.APK_URL, normalFailedStep, logUrl) },
+              { name: 'Normal', kind: 'normal', ...built(env.APK_OK === 'true', apkResult === 'cancelled', env.NORMAL_DRIVE_LINK, env.NORMAL_SIZE || env.NORMAL_DRIVE_SIZE, env.APK_URL, normalFailedStep, logUrl, env.NORMAL_DASH_LINK) },
               // A development-build segment (debug: true) is marked on the card, as in START.
               ...segments.map(s => ({ name: `${s.name}${detail(s.name).debug === true ? ' (debug)' : ''}`, kind: 'segment', campaign: s.campaign, country: s.country || undefined,
                 ...(s.skipped ? { status: 'skipped' }
                   : built(!!s.ok, !!s.cancelled, s.drive?.link, s.size || s.drive?.size, s.apkUrl, s.failedStep || 'unknown step',
-                    logFor(`Segment ${s.name}`, inUnity(s.failedStep) ? s.logDrive : '', s.logUrl))) })),
+                    logFor(`Segment ${s.name}`, inUnity(s.failedStep) ? s.logDrive : '', s.logUrl), s.dashLink)) })),
             ];
 
             const failedSegments = segments.filter(s => !s.ok && !s.skipped && !s.cancelled).map(s => s.name);

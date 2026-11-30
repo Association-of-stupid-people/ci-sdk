@@ -384,6 +384,27 @@ describe('buildPayload (compact card v3)', () => {
     )
   })
 
+  it('a build with a dash copy shows a dash link after its Drive link', () => {
+    const base = releaseReport()
+    const p = buildPayload(
+      releaseReport({
+        builds: [
+          { ...base.builds[0]!, dashLink: 'https://dash.example.test/api/files-tep?id=a1' },
+          { ...base.builds[1]!, dashLink: 'javascript:alert(1)' }
+        ]
+      })
+    )
+    expect(alertLines(p)[2]).toBe(
+      '📦 <https://drive.google.com/file/d/a/view|AAB (store) (160.0 MB)> (<https://dash.example.test/api/files-tep?id=a1|dash>) · <https://drive.google.com/file/d/b/view|APK (QA, universal) (225.7 MB)>'
+    )
+  })
+
+  it('rejects a dashLink that is not a string', () => {
+    const base = releaseReport()
+    const raw = { ...base, builds: [{ ...base.builds[0]!, dashLink: 5 }] }
+    expect(() => parseReport(JSON.stringify(raw))).toThrow(/builds\[0\]\.dashLink must be a string/)
+  })
+
   it('release failed at AAB to APK: error, the built AAB still shows', () => {
     const p = buildPayload(
       releaseReport({

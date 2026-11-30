@@ -154,6 +154,8 @@ jobs:
       apk-drive-link: ${{ steps.driveapk.outputs.link }}
       apk-drive-name: ${{ steps.driveapk.outputs.name }}
       apk-drive-size: ${{ steps.driveapk.outputs.size }}
+      aab-dash-link: ${{ steps.dashaab.outputs.link }}
+      apk-dash-link: ${{ steps.dashapk.outputs.link }}
       apk-url: ${{ steps.apkart.outputs.artifact-url }}
       apk-outcome: ${{ steps.apkart.outcome }}
       aab-size: ${{ steps.sizes.outputs.aab }}
@@ -867,12 +869,14 @@ jobs:
           REL_APK_SIZE: ${{ needs.release.outputs.apk-size }}
           REL_AAB_URL: ${{ needs.release.outputs.aab-url }}
           REL_AAB_DRIVE_LINK: ${{ needs.release.outputs.aab-drive-link }}
+          REL_AAB_DASH_LINK: ${{ needs.release.outputs.aab-dash-link }}
           REL_AAB_DRIVE_SIZE: ${{ needs.release.outputs.aab-drive-size }}
           REL_AAB_DRIVE_OUTCOME: ${{ needs.release.outputs.aab-drive-outcome }}
           REL_AAB_OUTCOME: ${{ needs.release.outputs.aab-outcome }}
           REL_APK_OK: ${{ needs.release.outputs.apk-ok }}
           REL_APK_URL: ${{ needs.release.outputs.apk-url }}
           REL_APK_DRIVE_LINK: ${{ needs.release.outputs.apk-drive-link }}
+          REL_APK_DASH_LINK: ${{ needs.release.outputs.apk-dash-link }}
           REL_APK_DRIVE_SIZE: ${{ needs.release.outputs.apk-drive-size }}
           REL_APK_DRIVE_OUTCOME: ${{ needs.release.outputs.apk-drive-outcome }}
           REL_APK_OUTCOME: ${{ needs.release.outputs.apk-outcome }}
@@ -969,13 +973,14 @@ jobs:
             // size: bytes of the built file (measured by the build job), else what Drive reported.
             const linkOf = (driveLink, size, artifactUrl) => driveLink ? { link: driveLink, size: num(size) }
               : artifactUrl ? { link: artifactUrl, fallback: true, size: num(size) } : {};
-            const built = (ok, stopped, driveLink, size, artifactUrl, why, log) => ok
-              ? { status: 'success', ...linkOf(driveLink, size, artifactUrl) }
+            // dashLink: the dash copy of the file, shown next to the main link.
+            const built = (ok, stopped, driveLink, size, artifactUrl, why, log, dashLink) => ok
+              ? { status: 'success', ...linkOf(driveLink, size, artifactUrl), ...(dashLink ? { dashLink } : {}) }
               : stopped ? { status: 'cancelled' } : { status: 'failure', failedStep: why, logUrl: log };
             const builds = [
               // An AAB signed with a key the default branch does not have is not a store build: no link.
-              { name: 'AAB', kind: 'aab', ...built(env.REL_AAB_OK === 'true' && !keystoreConflict, cancelled, env.REL_AAB_DRIVE_LINK, env.REL_AAB_SIZE || env.REL_AAB_DRIVE_SIZE, env.REL_AAB_URL, keystoreConflict ? 'Keystore commit (the default branch has another key)' : releaseFailedStep, logUrl) },
-              { name: 'APK', kind: 'apk', ...built(env.REL_APK_OK === 'true', cancelled, env.REL_APK_DRIVE_LINK, env.REL_APK_SIZE || env.REL_APK_DRIVE_SIZE, env.REL_APK_URL, releaseFailedStep, logUrl) },
+              { name: 'AAB', kind: 'aab', ...built(env.REL_AAB_OK === 'true' && !keystoreConflict, cancelled, env.REL_AAB_DRIVE_LINK, env.REL_AAB_SIZE || env.REL_AAB_DRIVE_SIZE, env.REL_AAB_URL, keystoreConflict ? 'Keystore commit (the default branch has another key)' : releaseFailedStep, logUrl, env.REL_AAB_DASH_LINK) },
+              { name: 'APK', kind: 'apk', ...built(env.REL_APK_OK === 'true', cancelled, env.REL_APK_DRIVE_LINK, env.REL_APK_SIZE || env.REL_APK_DRIVE_SIZE, env.REL_APK_URL, releaseFailedStep, logUrl, env.REL_APK_DASH_LINK) },
             ];
 
             const failedStep = cancelled ? cancelStage

@@ -17,6 +17,8 @@ export interface Build {
   size?: number
   /** The link is the GitHub artifact fallback, not Drive. */
   fallback?: boolean
+  /** A second copy of the file on the dash Files; shown as `(dash)` after the download link. */
+  dashLink?: string
   failedStep?: string
   logUrl?: string
 }
@@ -208,7 +210,14 @@ export function parseReport(raw: string): Report {
       ])
       if (b.size !== undefined && typeof b.size !== 'number')
         issues.push(`builds[${i}].size must be a number`)
-      for (const key of ['campaign', 'country', 'link', 'failedStep', 'logUrl'] as const)
+      for (const key of [
+        'campaign',
+        'country',
+        'link',
+        'dashLink',
+        'failedStep',
+        'logUrl'
+      ] as const)
         str(b[key], `builds[${i}].${key}`)
       return undefined
     })
